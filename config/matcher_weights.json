@@ -1,0 +1,24 @@
+{
+  "model_version": "hybrid-v1.0",
+  "weights": {
+    "mandatory": 0.55,
+    "preferred": 0.20,
+    "semantic": 0.15,
+    "experience": 0.10
+  },
+  "guardrails": {
+    "mandatory_coverage_threshold": 0.50,
+    "max_capped_score": 55.0
+  },
+  "experience": {
+    "fresh_grad_baseline": 0.65,
+    "fresh_grad_max_exp": 1.0,
+    "under_min_floor": 0.30
+  },
+  "tfidf": {
+    "sublinear_tf": true,
+    "ngram_range": [1, 2],
+    "min_df": 1,
+    "stop_words": "english"
+  }
+}
