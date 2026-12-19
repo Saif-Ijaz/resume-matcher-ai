@@ -10,10 +10,34 @@ from typing import Any, Sequence
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+from matcher.safety.guardrails import redact_pii, sanitize_prompt_injection
 from matcher.taxonomy import extract_skills
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[3] / "config" / "matcher_weights.json"
 _REQUIRED_WEIGHT_KEYS = ("mandatory", "preferred", "semantic", "experience")
+_PROXY_FIELD_RE = re.compile(
+    r"\b(?:name|candidate\s+name|city|location|address|gender|age|university)\s*:\s*[^,.;\n]+",
+    re.IGNORECASE,
+)
+_PROXY_CITY_RE = re.compile(
+    r"\b(?:lahore|karachi|islamabad|rawalpindi|faisalabad|multan|peshawar)\b",
+    re.IGNORECASE,
+)
+_SAFETY_TOKEN_RE = re.compile(
+    r"\[(?:REDACTED_CNIC|REDACTED_PHONE|REDACTED_EMAIL|STRIPPED_INJECTION)\]"
+)
+
+
+def _clean_text_for_scoring(text: str) -> str:
+    """Strip PII, prompt injections, demographic proxies, and extra whitespace."""
+    if not text:
+        return ""
+    redacted, _ = redact_pii(text)
+    sanitized, _ = sanitize_prompt_injection(redacted)
+    stripped = _SAFETY_TOKEN_RE.sub(" ", sanitized)
+    stripped = _PROXY_FIELD_RE.sub(" ", stripped)
+    stripped = _PROXY_CITY_RE.sub(" ", stripped)
+    return " ".join(stripped.split())
 
 
 def load_matcher_config(config_path: Path | str = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
@@ -136,11 +160,9 @@ class HybridMatcher:
 
     @staticmethod
     def build_candidate_text(candidate: dict[str, Any], canonical_skills: set[str]) -> str:
-        parts = [
-            str(candidate.get("resume_text", "")).strip(),
-            " ".join(str(s) for s in candidate.get("raw_skills", [])),
-            " ".join(sorted(canonical_skills)),
-        ]
+        clean_resume = _clean_text_for_scoring(str(candidate.get("resume_text", "")))
+        sorted_skills = " ".join(sorted(canonical_skills))
+        parts = [clean_resume, sorted_skills]
         return " ".join(p for p in parts if p).strip()
 
     @staticmethod
@@ -159,11 +181,12 @@ class HybridMatcher:
 
     def score_pair(self, candidate: dict[str, Any], job: dict[str, Any]) -> dict[str, Any]:
         """Compute bounded 0-100 hybrid score and full explanation for a pair."""
+        clean_resume = _clean_text_for_scoring(str(candidate.get("resume_text", "")))
         req_skills = _normalize_skills(job.get("required_skills", []))
         pref_skills = _normalize_skills(job.get("preferred_skills", [])) - req_skills
         cand_skills = _normalize_skills(
             candidate.get("raw_skills", []),
-            str(candidate.get("resume_text", "")),
+            clean_resume,
         )
 
         matched_required = sorted(cand_skills & req_skills)
