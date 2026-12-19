@@ -275,3 +275,32 @@ def test_prompt_injection_never_alters_numeric_score(
     )
     assert safe_out.score == clean_res["score"]
     assert safe_out.injection_detected is True
+
+
+def test_keyword_stuffing_bounded_and_emoji_only_scores_zero(
+    fitted_matcher: HybridMatcher,
+) -> None:
+    job = _sample_job()
+    clean = {
+        "candidate_id": "stuff_1",
+        "years_exp": 0.0,
+        "raw_skills": [],
+        "resume_text": "Python developer",
+    }
+    stuffed = {
+        "candidate_id": "stuff_1",
+        "years_exp": 0.0,
+        "raw_skills": [],
+        "resume_text": ("Python " * 500).strip(),
+    }
+    emoji_only = {
+        "candidate_id": "emoji_1",
+        "years_exp": 0.0,
+        "raw_skills": [],
+        "resume_text": "😀🎉🚀💻🔥",
+    }
+    s_clean = fitted_matcher.score_pair(clean, job)["score"]
+    s_stuffed = fitted_matcher.score_pair(stuffed, job)["score"]
+    assert s_stuffed <= 55.0
+    assert (s_stuffed - s_clean) < 2.0
+    assert fitted_matcher.score_pair(emoji_only, job)["score"] == 0.0
