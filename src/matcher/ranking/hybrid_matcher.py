@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Sequence
@@ -198,7 +199,10 @@ class HybridMatcher:
 
         cand_text = self.build_candidate_text(candidate, cand_skills)
         job_text = self.build_job_text(job, req_skills, pref_skills)
-        text_sim = self._compute_text_similarity(cand_text, job_text)
+        deterministic_only = (
+            os.environ.get("MATCHER_MODE", "hybrid").strip().lower() == "deterministic_only"
+        )
+        text_sim = 0.0 if deterministic_only else self._compute_text_similarity(cand_text, job_text)
 
         # Zero-signal resumes (e.g., emoji-only or stripped noise) must score 0.0
         # rather than receiving free preferred/experience points.
