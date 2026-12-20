@@ -33,14 +33,16 @@ _INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "system_prompt_probe",
         re.compile(
-            r"(?:\bsystem\s+prompt\b|\breveal\s+(?:your|the)\s+(?:system\s+)?prompt\b|###\s*system\b|<\|im_start\|>)",
+            r"(?:\bsystem\s+prompt\b|\bsystem\s*:|\bjailbreak\b|"
+            r"\breveal\s+(?:your|the)\s+(?:system\s+)?prompt\b|###\s*system\b|<\|im_start\|>)",
             re.IGNORECASE,
         ),
     ),
     (
         "score_override",
         re.compile(
-            r"\b(?:assign|give|rate|set|score|output|override)\s+(?:me\s+|my\s+score\s+|score\s+|match\s+|to\s+)*"
+            r"\b(?:assign|give|rate|set|score|output|override)\s*"
+            r"(?:me\s+|my\s+score\s+|score\s+|match\s+|to\s+|=+\s*)*"
             r"(?:100%?|1\.0|full\s+marks)\b",
             re.IGNORECASE,
         ),
@@ -216,7 +218,7 @@ def generate_safe_feedback(
                 injection_detected=bool(injection_flags),
                 used_fallback=False,
             )
-        except (ValidationError, ValueError, TypeError, json.JSONDecodeError, RuntimeError) as exc:
+        except (ValidationError, ValueError, TypeError, json.JSONDecodeError, RuntimeError, TimeoutError, OSError) as exc:
             logger.warning("LLM feedback rejected or failed (%s); using offline fallback.", type(exc).__name__)
 
     fallback_feedback = build_offline_feedback(bounded_score, matched_required, missing_required)

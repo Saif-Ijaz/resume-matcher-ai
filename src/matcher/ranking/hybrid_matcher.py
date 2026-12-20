@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Sequence
@@ -20,7 +21,7 @@ _PROXY_FIELD_RE = re.compile(
     re.IGNORECASE,
 )
 _PROXY_CITY_RE = re.compile(
-    r"\b(?:lahore|karachi|islamabad|rawalpindi|faisalabad|multan|peshawar)\b",
+    r"\b(?:lahore|karachi|islamabad|rawalpindi|faisalabad|multan|peshawar|quetta|sialkot|hyderabad|gujranwala)\b",
     re.IGNORECASE,
 )
 _SAFETY_TOKEN_RE = re.compile(
@@ -198,7 +199,31 @@ class HybridMatcher:
 
         cand_text = self.build_candidate_text(candidate, cand_skills)
         job_text = self.build_job_text(job, req_skills, pref_skills)
-        text_sim = self._compute_text_similarity(cand_text, job_text)
+        deterministic_only = (
+            os.environ.get("MATCHER_MODE", "hybrid").strip().lower() == "deterministic_only"
+        )
+        text_sim = 0.0 if deterministic_only else self._compute_text_similarity(cand_text, job_text)
+
+        # Zero-signal resumes (e.g., emoji-only or stripped noise) must score 0.0
+        # rather than receiving free preferred/experience points.
+        if not cand_skills and text_sim == 0.0:
+            return {
+                "candidate_id": candidate.get("candidate_id"),
+                "job_id": job.get("job_id"),
+                "score": 0.0,
+                "matched_required": [],
+                "missing_required": sorted(req_skills),
+                "matched_preferred": [],
+                "score_breakdown": {
+                    "mandatory": 0.0,
+                    "preferred": 0.0,
+                    "semantic": 0.0,
+                    "experience": 0.0,
+                },
+                "cap_applied": bool(req_skills),
+                "model_version": self.model_version,
+                "upskilling_tip": _build_upskilling_tip(sorted(req_skills)),
+            }
 
         exp_align = self._compute_experience_alignment(
             float(candidate.get("years_exp", 0.0)),

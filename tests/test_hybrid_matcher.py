@@ -154,3 +154,27 @@ def test_golden_eval_checksum_and_hybrid_outperforms_baseline() -> None:
     assert report["num_pairs"] == 120
     assert report["hybrid"]["precision_at_5"] > report["baseline"]["precision_at_5"]
     assert report["hybrid"]["ndcg_at_10"] > report["baseline"]["ndcg_at_10"]
+
+
+def test_deterministic_only_rollback_flag_disables_tfidf_semantic(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MATCHER_MODE", "deterministic_only")
+    matcher = HybridMatcher()
+    res = matcher.score_pair(
+        {
+            "candidate_id": "rb_1",
+            "years_exp": 2.0,
+            "raw_skills": ["Python", "FastAPI"],
+            "resume_text": "Python FastAPI backend microservice engineer.",
+        },
+        {
+            "job_id": "rb_job",
+            "title": "Backend Engineer",
+            "required_skills": ["Python", "FastAPI"],
+            "preferred_skills": ["Docker"],
+            "min_exp": 2.0,
+        },
+    )
+    assert res["score_breakdown"]["semantic"] == 0.0
+    assert res["score"] == 65.0
