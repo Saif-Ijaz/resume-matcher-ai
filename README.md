@@ -2,7 +2,7 @@
 
 Explainable, CPU-only **human-in-the-loop** resume-to-job matching microservice (`FastAPI` + `scikit-learn` + boundary-safe skill taxonomy + 4-layer PII & prompt-injection guardrails). Runs 100% offline with zero paid API keys.
 
-> **Demo Walkthrough (3–5 min):** _[Add your Loom / Unlisted YouTube / Google Drive demo link here before creating Release v1.0.0]_
+> **Demo Walkthrough (3–5 min):** [Watch End-to-End Demo on YouTube](https://youtu.be/0WN7h_S5N_g)
 
 ## Benchmark & Quality Summary
 
